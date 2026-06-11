@@ -186,7 +186,7 @@
         </div>
 
         <label for="contractAddress">배포된 컨트랙트 주소</label>
-        <input id="contractAddress" type="text" value="0xe817983c9EFd565ccCB36Cd63Ee9335C00b0c121" />
+        <input id="contractAddress" type="text" value="0xe817983c9EFd565ccCB36Cd63Ee9335C00b0c121" readonly />
         <button id="loadPlatformButton" class="secondary">플랫폼 지갑 / 수수료 확인</button>
         <div id="platformBox" class="box">플랫폼 정보: 컨트랙트 주소 입력 후 확인</div>
       </div>
@@ -237,10 +237,6 @@
   <script>
     const SEPOLIA_CHAIN_ID_HEX = "0xaa36a7";
     const SEPOLIA_CHAIN_ID = 11155111n;
-    const DEFAULT_CONTRACT_ADDRESS = "여기에_컨트랙트주소";
-    const loadPlatformButton = document.getElementById("loadPlatformButton");
-    document.getElementById("contractAddress").value = DEFAULT_CONTRACT_ADDRESS;
-
     const SEPOLIA_PARAMS = {
       chainId: SEPOLIA_CHAIN_ID_HEX,
       chainName: "Sepolia",
