@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Mod Integrity Ledger DApp</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Arial, "Noto Sans KR", sans-serif;
+      background:
+        radial-gradient(circle at top left, rgba(56,189,248,0.18), transparent 35%),
+        radial-gradient(circle at bottom right, rgba(34,197,94,0.14), transparent 32%),
+        #0f172a;
+      color: #f8fafc;
+      padding: 32px;
+    }
+    .wrap { width: 100%; max-width: 1080px; margin: 0 auto; }
+    .hero {
+      background: rgba(30, 41, 59, 0.94);
+      border: 1px solid #334155;
+      border-radius: 22px;
+      padding: 34px;
+      box-shadow: 0 18px 45px rgba(0,0,0,0.34);
+      margin-bottom: 22px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      color: #38bdf8;
+      font-size: 34px;
+      letter-spacing: -0.4px;
+    }
+    .subtitle { color: #cbd5e1; line-height: 1.7; margin: 0; font-size: 15px; }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin-top: 22px;
+    }
+    .flow div {
+      border: 1px solid #334155;
+      border-radius: 14px;
+      background: #0f172a;
+      padding: 13px;
+      font-size: 13px;
+      color: #cbd5e1;
+      text-align: center;
+      line-height: 1.5;
+    }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    @media (max-width: 900px) {
+      .grid, .flow { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.94);
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 14px 30px rgba(0,0,0,0.23);
+    }
+    h2 { margin: 0 0 16px; color: #e2e8f0; font-size: 20px; }
+    .step {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 26px; height: 26px; border-radius: 999px;
+      background: #38bdf8; color: #0f172a; font-weight: 800;
+      margin-right: 8px; font-size: 14px;
+    }
+    .box {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+      margin: 12px 0;
+      color: #cbd5e1;
+      word-break: break-all;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    .ok { border-color: #22c55e; color: #bbf7d0; }
+    .warn { border-color: #f59e0b; color: #fde68a; }
+    .danger { border-color: #ef4444; color: #fecaca; }
+    label {
+      display: block;
+      margin: 15px 0 8px;
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    input {
+      width: 100%;
+      padding: 13px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    input:focus { outline: none; border-color: #38bdf8; }
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 10px;
+      padding: 14px;
+      margin-top: 12px;
+      background: #38bdf8;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+      transition: 0.18s ease;
+    }
+    button:hover { background: #7dd3fc; transform: translateY(-1px); }
+    button:disabled { cursor: not-allowed; opacity: 0.55; transform: none; }
+    .secondary { background: #334155; color: #f8fafc; }
+    .secondary:hover { background: #475569; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(34,197,94,0.13);
+      border: 1px solid #22c55e;
+      color: #bbf7d0;
+      font-weight: 800;
+      margin-top: 10px;
+    }
+    .badge.pending {
+      background: rgba(245,158,11,0.13);
+      border-color: #f59e0b;
+      color: #fde68a;
+    }
+    .badge.fail {
+      background: rgba(239,68,68,0.13);
+      border-color: #ef4444;
+      color: #fecaca;
+    }
+    .small { color: #94a3b8; font-size: 13px; line-height: 1.6; margin-top: 8px; }
+    .tx-link { color: #7dd3fc; text-decoration: none; font-weight: 800; }
+    .mono { font-family: Consolas, Monaco, monospace; font-size: 13px; }
+    .role {
+      border: 1px solid #334155;
+      background: #0f172a;
+      border-radius: 12px;
+      padding: 13px;
+      color: #cbd5e1;
+      margin-top: 10px;
+      line-height: 1.6;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <h1>Game Mod Integrity Ledger</h1>
+      <p class="subtitle">
+        게임 모더가 모드 파일을 제출하면 브라우저에서 SHA-256 해시값을 추출하고,
+        발표용 악성 파일 위험 검사를 통과한 모드만 Sepolia 블록체인에 인증 등록합니다.
+        인증 등록 시 모더가 검증 플랫폼에 테스트 ETH 수수료를 지불하고, 등록된 모드는 VERIFIED MOD 인증 마크를 받습니다.
+      </p>
+      <div class="flow">
+        <div>1. 모더 파일 제출</div>
+        <div>2. SHA-256 해시 추출</div>
+        <div>3. 위험 검사 통과</div>
+        <div>4. 모더가 수수료 결제</div>
+        <div>5. 온체인 인증 마크 발급</div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="card">
+        <h2><span class="step">1</span>지갑 및 네트워크</h2>
+        <button id="connectButton">MetaMask 연결</button>
+        <button id="switchButton" class="secondary">Sepolia 네트워크로 전환</button>
+        <div id="walletBox" class="box">지갑 상태: 연결 대기 중</div>
+        <div id="networkBox" class="box">네트워크: -</div>
+        <div id="balanceBox" class="box">잔액: -</div>
+        <div class="role">
+          발표 역할 예시<br>
+          Account 1: 검증 플랫폼 / 컨트랙트 배포자<br>
+          Account 2: 모더 / 수수료 결제자
+        </div>
+
+        <label for="contractAddress">배포된 컨트랙트 주소</label>
+        <input id="contractAddress" type="text" placeholder="Remix에서 배포한 컨트랙트 주소 입력" />
+        <button id="loadPlatformButton" class="secondary">플랫폼 지갑 / 수수료 확인</button>
+        <div id="platformBox" class="box">플랫폼 정보: 컨트랙트 주소 입력 후 확인</div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">2</span>모드 파일 검사</h2>
+        <label for="modName">모드 이름</label>
+        <input id="modName" type="text" placeholder="예: Project Zomboid Performance Mod" />
+
+        <label for="modFile">모드 파일 선택</label>
+        <input id="modFile" type="file" />
+
+        <button id="scanButton">해시 추출 및 검사 실행</button>
+
+        <div id="hashBox" class="box">SHA-256: -</div>
+        <div id="scanBox" class="box">검사 결과: 대기 중</div>
+        <div id="badgeBox" class="badge pending">⏳ 인증 전</div>
+
+        <div class="small">
+          이 화면의 검사는 발표용 데모입니다. 실제 서비스에서는 서버에서 ClamAV,
+          YARA, VirusTotal API 같은 검사 엔진을 연동해야 합니다.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">3</span>수수료 결제 및 인증 등록</h2>
+        <div class="box">
+          현재 연결된 지갑이 <b>모더</b>입니다.<br>
+          인증 등록을 누르면 모더 지갑에서 검증 플랫폼 지갑으로 수수료가 전송됩니다.
+        </div>
+
+        <label for="feeAmount">검증 플랫폼에 지불할 수수료</label>
+        <input id="feeAmount" type="text" value="0.001" />
+
+        <button id="registerButton" disabled>수수료 결제 + 블록체인 인증 등록</button>
+
+        <div id="registerBox" class="box">등록 상태: 검사 통과 후 진행 가능</div>
+      </div>
+
+      <div class="card">
+        <h2><span class="step">4</span>인증 결과</h2>
+        <button id="loadLastButton" class="secondary">마지막 인증 모드 조회</button>
+        <div id="resultBox" class="box">인증된 모드 정보가 여기에 표시됩니다.</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SEPOLIA_CHAIN_ID_HEX = "0xaa36a7";
+    const SEPOLIA_CHAIN_ID = 11155111n;
+
+    const SEPOLIA_PARAMS = {
+      chainId: SEPOLIA_CHAIN_ID_HEX,
+      chainName: "Sepolia",
+      nativeCurrency: { name: "Sepolia ETH", symbol: "ETH", decimals: 18 },
+      rpcUrls: ["https://rpc.sepolia.org"],
+      blockExplorerUrls: ["https://sepolia.etherscan.io"]
+    };
+
+    const contractABI = [
+      {
+        "inputs": [
+          { "internalType": "uint256", "name": "_verificationFee", "type": "uint256" }
+        ],
+        "stateMutability": "nonpayable",
+        "type": "constructor"
+      },
+      {
+        "inputs": [
+          { "internalType": "string", "name": "_modName", "type": "string" },
+          { "internalType": "string", "name": "_fileHash", "type": "string" },
+          { "internalType": "string", "name": "_fileName", "type": "string" },
+          { "internalType": "uint256", "name": "_fileSize", "type": "uint256" }
+        ],
+        "name": "registerVerifiedMod",
+        "outputs": [
+          { "internalType": "uint256", "name": "", "type": "uint256" }
+        ],
+        "stateMutability": "payable",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          { "internalType": "string", "name": "_fileHash", "type": "string" }
+        ],
+        "name": "isHashRegistered",
+        "outputs": [
+          { "internalType": "bool", "name": "", "type": "bool" }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "modCount",
+        "outputs": [
+          { "internalType": "uint256", "name": "", "type": "uint256" }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "platformWallet",
+        "outputs": [
+          { "internalType": "address payable", "name": "", "type": "address" }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [],
+        "name": "verificationFee",
+        "outputs": [
+          { "internalType": "uint256", "name": "", "type": "uint256" }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "inputs": [
+          { "internalType": "uint256", "name": "_modId", "type": "uint256" }
+        ],
+        "name": "getVerifiedMod",
+        "outputs": [
+          {
+            "components": [
+              { "internalType": "uint256", "name": "modId", "type": "uint256" },
+              { "internalType": "string", "name": "modName", "type": "string" },
+              { "internalType": "string", "name": "fileHash", "type": "string" },
+              { "internalType": "string", "name": "fileName", "type": "string" },
+              { "internalType": "uint256", "name": "fileSize", "type": "uint256" },
+              { "internalType": "address", "name": "modder", "type": "address" },
+              { "internalType": "address", "name": "platform", "type": "address" },
+              { "internalType": "uint256", "name": "feeAmount", "type": "uint256" },
+              { "internalType": "uint256", "name": "timestamp", "type": "uint256" }
+            ],
+            "internalType": "struct GameModIntegrityLedger.VerifiedMod",
+            "name": "",
+            "type": "tuple"
+          }
+        ],
+        "stateMutability": "view",
+        "type": "function"
+      },
+      {
+        "anonymous": false,
+        "inputs": [
+          { "indexed": true, "internalType": "uint256", "name": "modId", "type": "uint256" },
+          { "indexed": false, "internalType": "string", "name": "modName", "type": "string" },
+          { "indexed": false, "internalType": "string", "name": "fileHash", "type": "string" },
+          { "indexed": true, "internalType": "address", "name": "modder", "type": "address" },
+          { "indexed": true, "internalType": "address", "name": "platform", "type": "address" },
+          { "indexed": false, "internalType": "uint256", "name": "feeAmount", "type": "uint256" },
+          { "indexed": false, "internalType": "uint256", "name": "timestamp", "type": "uint256" }
+        ],
+        "name": "ModVerified",
+        "type": "event"
+      }
+    ];
+
+    let provider;
+    let signer;
+    let selectedFile = null;
+    let currentHash = "";
+    let scanPassed = false;
+
+    const connectButton = document.getElementById("connectButton");
+    const switchButton = document.getElementById("switchButton");
+    const scanButton = document.getElementById("scanButton");
+    const registerButton = document.getElementById("registerButton");
+    const loadLastButton = document.getElementById("loadLastButton");
+    const loadPlatformButton = document.getElementById("loadPlatformButton");
+
+    const walletBox = document.getElementById("walletBox");
+    const networkBox = document.getElementById("networkBox");
+    const balanceBox = document.getElementById("balanceBox");
+    const platformBox = document.getElementById("platformBox");
+    const hashBox = document.getElementById("hashBox");
+    const scanBox = document.getElementById("scanBox");
+    const badgeBox = document.getElementById("badgeBox");
+    const registerBox = document.getElementById("registerBox");
+    const resultBox = document.getElementById("resultBox");
+
+    function setBox(el, msg, type = "") {
+      el.className = "box";
+      if (type) el.classList.add(type);
+      el.innerHTML = msg;
+    }
+
+    function setBadge(msg, type = "pending") {
+      badgeBox.className = "badge";
+      if (type) badgeBox.classList.add(type);
+      badgeBox.textContent = msg;
+    }
+
+    function ensureMetaMask() {
+      if (!window.ethereum) {
+        setBox(walletBox, "지갑 상태: MetaMask가 설치되어 있지 않습니다.", "danger");
+        throw new Error("MetaMask not found");
+      }
+    }
+
+    async function switchToSepolia() {
+      ensureMetaMask();
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: SEPOLIA_CHAIN_ID_HEX }]
+        });
+      } catch (error) {
+        if (error.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [SEPOLIA_PARAMS]
+          });
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    async function refreshWallet() {
+      provider = new ethers.BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+
+      const address = await signer.getAddress();
+      const balance = await provider.getBalance(address);
+      const network = await provider.getNetwork();
+
+      setBox(walletBox, "지갑 상태: 연결됨<br><span class='mono'>" + address + "</span>", "ok");
+      setBox(balanceBox, "잔액: " + ethers.formatEther(balance) + " ETH");
+
+      if (network.chainId === SEPOLIA_CHAIN_ID) {
+        setBox(networkBox, "네트워크: Sepolia 테스트넷", "ok");
+      } else {
+        setBox(networkBox, "네트워크: Sepolia가 아닙니다. 현재 chainId = " + network.chainId.toString(), "danger");
+      }
+
+      updateRegisterAvailability();
+    }
+
+    function getContract() {
+      const address = document.getElementById("contractAddress").value.trim();
+      if (!ethers.isAddress(address)) {
+        throw new Error("컨트랙트 주소가 올바르지 않습니다.");
+      }
+      return new ethers.Contract(address, contractABI, signer);
+    }
+
+    async function sha256File(file) {
+      const buffer = await file.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", buffer);
+      const bytes = Array.from(new Uint8Array(digest));
+      return bytes.map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function demoScan(file) {
+      const fileName = file.name.toLowerCase();
+      const dangerousExtensions = [".exe", ".bat", ".cmd", ".scr", ".ps1", ".vbs", ".jar"];
+      const suspiciousWords = ["virus", "trojan", "keylogger", "ransom", "backdoor", "malware"];
+      const reasons = [];
+
+      if (dangerousExtensions.some(ext => fileName.endsWith(ext))) reasons.push("실행 파일 또는 스크립트 확장자 감지");
+      if (suspiciousWords.some(word => fileName.includes(word))) reasons.push("파일명에서 악성코드 의심 키워드 감지");
+      if (file.size === 0) reasons.push("빈 파일");
+      if (file.size > 200 * 1024 * 1024) reasons.push("발표 데모 제한 크기 초과");
+
+      if (reasons.length > 0) {
+        return { passed: false, message: "위험 요소 감지: " + reasons.join(", ") };
+      }
+      return { passed: true, message: "검사 통과: 위험 확장자, 의심 키워드, 비정상 크기 항목 없음" };
+    }
+
+    function updateRegisterAvailability() {
+      registerButton.disabled = !scanPassed;
+    }
+
+    async function connectWallet() {
+      try {
+        ensureMetaMask();
+        await window.ethereum.request({ method: "eth_requestAccounts" });
+        await refreshWallet();
+      } catch (error) {
+        console.error(error);
+        setBox(walletBox, "지갑 상태: 연결 실패 또는 사용자가 취소했습니다.", "danger");
+      }
+    }
+
+    async function runScan() {
+      try {
+        selectedFile = document.getElementById("modFile").files[0];
+        const modName = document.getElementById("modName").value.trim();
+
+        if (!modName) {
+          setBox(scanBox, "검사 결과: 모드 이름을 먼저 입력하세요.", "danger");
+          return;
+        }
+        if (!selectedFile) {
+          setBox(scanBox, "검사 결과: 모드 파일을 선택하세요.", "danger");
+          return;
+        }
+
+        scanPassed = false;
+        updateRegisterAvailability();
+        setBadge("⏳ 검사 중", "pending");
+        setBox(scanBox, "검사 결과: SHA-256 해시 추출 중입니다.");
+
+        currentHash = await sha256File(selectedFile);
+        setBox(hashBox, "SHA-256:<br><span class='mono'>" + currentHash + "</span>", "ok");
+
+        const scan = demoScan(selectedFile);
+        scanPassed = scan.passed;
+
+        if (scanPassed) {
+          setBox(scanBox, "검사 결과: " + scan.message, "ok");
+          setBadge("✅ 결제 및 인증 가능", "");
+        } else {
+          setBox(scanBox, "검사 결과: " + scan.message, "danger");
+          setBadge("❌ 인증 불가", "fail");
+        }
+        updateRegisterAvailability();
+      } catch (error) {
+        console.error(error);
+        scanPassed = false;
+        updateRegisterAvailability();
+        setBox(scanBox, "검사 결과: 검사 중 오류가 발생했습니다.", "danger");
+        setBadge("❌ 검사 실패", "fail");
+      }
+    }
+
+    async function loadPlatformInfo() {
+      try {
+        ensureMetaMask();
+        if (!provider || !signer) {
+          provider = new ethers.BrowserProvider(window.ethereum);
+          signer = await provider.getSigner();
+        }
+
+        const contract = getContract();
+        const platform = await contract.platformWallet();
+        const fee = await contract.verificationFee();
+
+        setBox(
+          platformBox,
+          "플랫폼 지갑:<br><span class='mono'>" + platform + "</span><br>" +
+          "최소 검증 수수료: " + ethers.formatEther(fee) + " ETH",
+          "ok"
+        );
+
+        const feeInput = document.getElementById("feeAmount");
+        if (!feeInput.value || Number(feeInput.value) === 0) {
+          feeInput.value = ethers.formatEther(fee);
+        }
+      } catch (error) {
+        console.error(error);
+        setBox(platformBox, "플랫폼 정보 조회 실패: 컨트랙트 주소와 네트워크를 확인하세요.", "danger");
+      }
+    }
+
+    async function registerVerifiedMod() {
+      try {
+        ensureMetaMask();
+        await refreshWallet();
+
+        const network = await provider.getNetwork();
+        if (network.chainId !== SEPOLIA_CHAIN_ID) {
+          setBox(registerBox, "등록 상태: Sepolia 네트워크로 전환해야 합니다.", "danger");
+          return;
+        }
+
+        if (!scanPassed || !currentHash || !selectedFile) {
+          setBox(registerBox, "등록 상태: 먼저 해시 추출 및 검사를 통과해야 합니다.", "danger");
+          return;
+        }
+
+        const modName = document.getElementById("modName").value.trim();
+        const feeAmount = document.getElementById("feeAmount").value.trim();
+
+        if (!feeAmount || Number(feeAmount) <= 0) {
+          setBox(registerBox, "등록 상태: 수수료 수량이 올바르지 않습니다.", "danger");
+          return;
+        }
+
+        const contract = getContract();
+
+        const alreadyRegistered = await contract.isHashRegistered(currentHash);
+        if (alreadyRegistered) {
+          setBox(registerBox, "등록 상태: 이미 블록체인에 등록된 해시입니다.", "warn");
+          return;
+        }
+
+        registerButton.disabled = true;
+        setBox(registerBox, "등록 상태: MetaMask에서 수수료 결제 및 인증 등록 트랜잭션을 승인하세요.");
+
+        const tx = await contract.registerVerifiedMod(
+          modName,
+          currentHash,
+          selectedFile.name,
+          selectedFile.size,
+          { value: ethers.parseEther(feeAmount) }
+        );
+
+        setBox(
+          registerBox,
+          "등록 요청 완료<br>트랜잭션 해시:<br><span class='mono'>" + tx.hash + "</span><br>" +
+          "<a class='tx-link' target='_blank' href='https://sepolia.etherscan.io/tx/" + tx.hash + "'>Sepolia Etherscan에서 확인</a>",
+          "ok"
+        );
+
+        await tx.wait();
+
+        setBadge("✅ VERIFIED MOD", "");
+        setBox(registerBox, "등록 상태: 모더 수수료 결제 및 블록체인 인증 등록 완료", "ok");
+
+        await loadLastVerifiedMod();
+        await loadPlatformInfo();
+        await refreshWallet();
+      } catch (error) {
+        console.error(error);
+        let msg = "등록 상태: 실패 또는 사용자가 MetaMask에서 거절했습니다.";
+        if (error.message && error.message.includes("hash already registered")) msg = "등록 상태: 이미 등록된 해시입니다.";
+        if (error.message && error.message.includes("insufficient verification fee")) msg = "등록 상태: 최소 검증 수수료보다 적게 입력했습니다.";
+        setBox(registerBox, msg, "danger");
+      } finally {
+        updateRegisterAvailability();
+      }
+    }
+
+    async function loadLastVerifiedMod() {
+      try {
+        ensureMetaMask();
+        if (!provider || !signer) {
+          provider = new ethers.BrowserProvider(window.ethereum);
+          signer = await provider.getSigner();
+        }
+
+        const contract = getContract();
+        const count = await contract.modCount();
+
+        if (count === 0n) {
+          setBox(resultBox, "아직 인증 등록된 모드가 없습니다.", "warn");
+          return;
+        }
+
+        const mod = await contract.getVerifiedMod(count);
+        const date = new Date(Number(mod.timestamp) * 1000).toLocaleString("ko-KR");
+
+        setBox(
+          resultBox,
+          "인증 마크: ✅ VERIFIED MOD<br>" +
+          "모드 ID: " + mod.modId.toString() + "<br>" +
+          "모드 이름: " + mod.modName + "<br>" +
+          "파일명: " + mod.fileName + "<br>" +
+          "파일 크기: " + mod.fileSize.toString() + " bytes<br>" +
+          "SHA-256:<br><span class='mono'>" + mod.fileHash + "</span><br>" +
+          "모더 지갑 / 수수료 결제자:<br><span class='mono'>" + mod.modder + "</span><br>" +
+          "검증 플랫폼 지갑 / 수수료 수신자:<br><span class='mono'>" + mod.platform + "</span><br>" +
+          "결제 수수료: " + ethers.formatEther(mod.feeAmount) + " ETH<br>" +
+          "인증 시간: " + date,
+          "ok"
+        );
+      } catch (error) {
+        console.error(error);
+        setBox(resultBox, "조회 실패: 컨트랙트 주소, 네트워크, MetaMask 연결 상태를 확인하세요.", "danger");
+      }
+    }
+
+    connectButton.addEventListener("click", connectWallet);
+    switchButton.addEventListener("click", async () => {
+      try {
+        await switchToSepolia();
+        await refreshWallet();
+      } catch (error) {
+        console.error(error);
+        setBox(networkBox, "네트워크 전환 실패 또는 사용자가 취소했습니다.", "danger");
+      }
+    });
+    scanButton.addEventListener("click", runScan);
+    registerButton.addEventListener("click", registerVerifiedMod);
+    loadLastButton.addEventListener("click", loadLastVerifiedMod);
+    loadPlatformButton.addEventListener("click", loadPlatformInfo);
+
+    if (window.ethereum) {
+      window.ethereum.on("accountsChanged", () => window.location.reload());
+      window.ethereum.on("chainChanged", () => window.location.reload());
+    }
+  </script>
+</body>
+</html>
