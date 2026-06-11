@@ -237,6 +237,9 @@
   <script>
     const SEPOLIA_CHAIN_ID_HEX = "0xaa36a7";
     const SEPOLIA_CHAIN_ID = 11155111n;
+    const DEFAULT_CONTRACT_ADDRESS = "여기에_컨트랙트주소";
+    const loadPlatformButton = document.getElementById("loadPlatformButton");
+    document.getElementById("contractAddress").value = DEFAULT_CONTRACT_ADDRESS;
 
     const SEPOLIA_PARAMS = {
       chainId: SEPOLIA_CHAIN_ID_HEX,
