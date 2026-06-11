@@ -12,7 +12,6 @@ Game Mod Integrity Ledger DApp V2
 파일:
 - index.html: GitHub Pages에 올릴 발표용 사이트
 - GameModIntegrityLedger.sol: Remix에서 Sepolia에 배포할 스마트컨트랙트
-- 발표_준비_순서.txt: 발표 준비 단계
 
 주의:
 브라우저 단독으로 실제 백신 수준의 악성코드 검사는 불가능합니다.
